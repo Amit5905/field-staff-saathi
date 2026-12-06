@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Field Staff Saathi – policy answers for microfinance field staff</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#fff; --ink:#1d2a33; --muted:#5d6b75; --brand:#0f6e5c; --brand2:#e8f3ef; --warn:#a4501b; --line:#e2ddd3; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--brand); color:#fff; padding:14px 18px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  header h1 { font-size:20px; margin:0; }
+  header p { margin:0; opacity:.85; font-size:13px; }
+  main { max-width:980px; margin:0 auto; padding:16px; display:grid; grid-template-columns: 300px 1fr; gap:16px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card h2 { font-size:15px; margin:0 0 10px; }
+  label { font-size:13px; color:var(--muted); display:block; margin:10px 0 4px; }
+  input[type=password], input[type=text], select { width:100%; padding:9px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+  button { cursor:pointer; border:0; border-radius:8px; padding:9px 12px; font-size:14px; background:var(--brand); color:#fff; }
+  button.ghost { background:var(--brand2); color:var(--brand); }
+  button:disabled { opacity:.5; cursor:default; }
+  .small { font-size:12px; color:var(--muted); line-height:1.45; }
+  .docs li { font-size:13px; margin:4px 0; }
+  #chat { display:flex; flex-direction:column; gap:10px; min-height:360px; max-height:62vh; overflow-y:auto; padding-right:4px; }
+  .msg { padding:10px 12px; border-radius:12px; max-width:88%; white-space:pre-wrap; line-height:1.5; font-size:15px; }
+  .me { align-self:flex-end; background:var(--brand); color:#fff; }
+  .bot { align-self:flex-start; background:var(--brand2); }
+  .src { margin-top:8px; font-size:12px; color:var(--muted); border-top:1px dashed #b9d3ca; padding-top:6px; }
+  .src b { color:var(--ink); }
+  .esc { margin-top:6px; color:var(--warn); font-size:13px; font-weight:600; }
+  .row { display:flex; gap:8px; margin-top:12px; }
+  .row input { flex:1; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+  .chips button { background:#fff; color:var(--brand); border:1px solid var(--brand); font-size:12px; padding:6px 9px; }
+  .speak { background:none; color:var(--brand); padding:2px 0; font-size:12px; text-decoration:underline; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Field Staff Saathi</h1>
+    <p>Loan, KYC aur policy ke sawaal – Hindi / English / Hinglish mein, policy ke page reference ke saath.</p>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>1. Setup</h2>
+    <label for="key">Gemini API key (sirf aapke browser mein save hoti hai)</label>
+    <input id="key" type="password" placeholder="AI Studio se apni key paste karein" autocomplete="off" />
+    <div class="row" style="margin-top:6px">
+      <button id="saveKey" class="ghost">Save key</button>
+      <button id="clearKey" class="ghost">Clear</button>
+    </div>
+    <p class="small">Key kisi server par nahi jaati; seedha Google Gemini API ko jaati hai. Free key: aistudio.google.com/apikey</p>
+
+    <label for="model">Model</label>
+    <input id="model" type="text" value="gemini-2.5-flash" />
+
+    <label for="lang">Jawab ki bhasha</label>
+    <select id="lang">
+      <option value="auto">Auto (jis bhasha mein sawaal)</option>
+      <option value="Hindi (Devanagari)">Hindi</option>
+      <option value="Hinglish (Hindi in Roman script)">Hinglish</option>
+      <option value="English">English</option>
+    </select>
+
+    <h2 style="margin-top:16px">2. Policy documents</h2>
+    <ul class="docs" id="docs"></ul>
+    <label for="pdf">Apni company ki policy PDF jodein (optional)</label>
+    <input id="pdf" type="file" accept="application/pdf" multiple />
+    <p class="small">Demo ke liye ek sample JLG policy pehle se loaded hai (fictional training content).</p>
+  </section>
+
+  <section class="card">
+    <h2>3. Saathi se poochhein</h2>
+    <div id="chat">
+      <div class="msg bot">Namaste! Main Field Staff Saathi hoon. Loan eligibility, KYC, CGT/GRT, collection rules ya grievance ke baare mein poochhiye. Main sirf di gayi policy se jawab dunga, page number ke saath.</div>
+    </div>
+    <div class="chips" id="chips">
+      <button>Aadhaar aur voter ID mein naam alag hai, kya karun?</button>
+      <button>Kitne lenders hone par member eligible nahi hai?</button>
+      <button>Recovery ke liye ghar kab ja sakte hain?</button>
+      <button>What should I explain during CGT?</button>
+    </div>
+    <div class="row">
+      <input id="q" type="text" placeholder="Apna sawaal likhein ya mic dabayein…" />
+      <button id="mic" class="ghost" title="Bolkar poochhein">🎤</button>
+      <button id="ask">Poochho</button>
+    </div>
+    <p class="small" id="status"></p>
+  </section>
+</main>
+
+<script src="sample-policy.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const KEY_STORE = "fss_gemini_key";
+const pdfDocs = []; // {name, base64}
+
+// ---- key handling (browser only, never in code) ----
+$("key").value = localStorage.getItem(KEY_STORE) || "";
+$("saveKey").onclick = () => { localStorage.setItem(KEY_STORE, $("key").value.trim()); status("Key saved in this browser."); };
+$("clearKey").onclick = () => { localStorage.removeItem(KEY_STORE); $("key").value = ""; status("Key cleared."); };
+
+function status(t) { $("status").textContent = t; }
+
+function renderDocs() {
+  const items = [`<li>📘 ${SAMPLE_POLICY.name} (${SAMPLE_POLICY.pages.length} pages)</li>`]
+    .concat(pdfDocs.map(d => `<li>📄 ${d.name}</li>`));
+  $("docs").innerHTML = items.join("");
+}
+renderDocs();
+
+$("pdf").onchange = async (e) => {
+  for (const f of e.target.files) {
+    if (f.size > 15 * 1024 * 1024) { status(`${f.name} 15 MB se bada hai, chhoti file chunein.`); continue; }
+    const base64 = await new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result.split(",")[1]);
+      r.onerror = rej;
+      r.readAsDataURL(f);
+    });
+    pdfDocs.push({ name: f.name, base64 });
+  }
+  renderDocs();
+  status("PDF jud gayi. Ab sawaal poochhiye.");
+};
+
+// ---- chat UI ----
+function addMsg(html, who) {
+  const d = document.createElement("div");
+  d.className = "msg " + who;
+  d.innerHTML = html;
+  $("chat").appendChild(d);
+  $("chat").scrollTop = $("chat").scrollHeight;
+  return d;
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+document.querySelectorAll("#chips button").forEach(b => b.onclick = () => { $("q").value = b.textContent; ask(); });
+$("ask").onclick = ask;
+$("q").addEventListener("keydown", (e) => { if (e.key === "Enter") ask(); });
+
+// ---- prompt ----
+function buildPrompt(question) {
+  const lang = $("lang").value === "auto" ? "the same language and script the question is written in" : $("lang").value;
+  const sample = SAMPLE_POLICY.pages.map((p, i) => `[Document: "${SAMPLE_POLICY.name}", Page ${i + 1}]\n${p}`).join("\n\n");
+  return `You are "Field Staff Saathi", a helpful assistant for microfinance field staff (loan officers) in India.
+Answer ONLY from the policy documents provided (the text below and any attached PDFs). Do not use outside knowledge.
+Rules:
+- Reply in ${lang}. Use simple words a field officer understands. Keep it under 120 words. Use short steps if it is a process.
+- Always cite the document name and page number for every fact.
+- If the documents do not answer the question, say so clearly and set "escalate" to true.
+- Also set "escalate" to true when the policy itself says to escalate to the Branch Manager.
+- Never invent numbers, rates or rules.
+Return JSON only, in this shape:
+{"answer": "string", "sources": [{"document": "string", "page": "string", "quote": "short exact quote"}], "escalate": true|false, "escalate_reason": "string"}
+
+POLICY TEXT:
+${sample}
+
+QUESTION: ${question}`;
+}
+
+async function ask() {
+  const question = $("q").value.trim();
+  if (!question) return;
+  const key = $("key").value.trim() || localStorage.getItem(KEY_STORE);
+  if (!key) { status("Pehle apni Gemini API key daalein."); $("key").focus(); return; }
+  $("q").value = "";
+  addMsg(esc(question), "me");
+  const thinking = addMsg("Policy dekh raha hoon…", "bot");
+  $("ask").disabled = true;
+
+  const parts = [{ text: buildPrompt(question) }];
+  pdfDocs.forEach(d => {
+    parts.push({ text: `Attached PDF document name: "${d.name}". Cite its page numbers.` });
+    parts.push({ inline_data: { mime_type: "application/pdf", data: d.base64 } });
+  });
+
+  try {
+    const model = $("model").value.trim() || "gemini-2.5-flash";
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig: { temperature: 0.2, responseMimeType: "application/json" }
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error?.message || res.statusText);
+    const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text).join("") || "";
+    let out;
+    try { out = JSON.parse(text.replace(/^```json|```$/g, "").trim()); }
+    catch { out = { answer: text, sources: [], escalate: false }; }
+
+    let html = esc(out.answer);
+    if (out.sources?.length) {
+      html += `<div class="src"><b>Source:</b><br>` + out.sources.map(s =>
+        `📌 ${esc(s.document)}, page ${esc(s.page)}${s.quote ? ` – “${esc(s.quote)}”` : ""}`).join("<br>") + `</div>`;
+    }
+    if (out.escalate) html += `<div class="esc">⚠️ Branch Manager se confirm karein${out.escalate_reason ? ": " + esc(out.escalate_reason) : ""}</div>`;
+    html += `<div><button class="speak">🔊 Sunao</button></div>`;
+    thinking.innerHTML = html;
+    thinking.querySelector(".speak").onclick = () => speak(out.answer);
+    status("");
+  } catch (err) {
+    thinking.innerHTML = "Maaf kijiye, jawab nahi mil paya: " + esc(err.message);
+  } finally {
+    $("ask").disabled = false;
+  }
+}
+
+// ---- voice (Web Speech API, works in Chrome) ----
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = /[\u0900-\u097F]/.test(text) ? "hi-IN" : "en-IN";
+  speechSynthesis.speak(u);
+}
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { $("mic").disabled = true; $("mic").title = "Voice input is supported in Chrome"; }
+$("mic").onclick = () => {
+  if (!SR) return;
+  const r = new SR();
+  r.lang = "hi-IN";
+  r.interimResults = false;
+  status("Bolie… (Hindi ya English)");
+  r.onresult = (e) => { $("q").value = e.results[0][0].transcript; status(""); ask(); };
+  r.onerror = () => status("Awaaz samajh nahi aayi, dobara koshish karein.");
+  r.start();
+};
+</script>
+</body>
+</html>
